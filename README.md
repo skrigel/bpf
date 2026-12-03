@@ -1,19 +1,14 @@
 # Custom BPF Interpreter/JIT Compiler
 
-## Versions Benchmarked
+## Versions To Benchmark
 
-1. v0, naive switch interpreter: the baseline.
-2. v1, threaded dispatch (computed goto): lowers dispatch overhead and improves branch prediction.
-
-3. v2, pre-decoded instructions: decode once into an internal format and skip re-parsing, which cuts decode work.
-
-4. v3, baseline JIT (template-based, eBPF registers kept in memory): removes dispatch entirely.
-
-5. v4, JIT with register mapping (eBPF registers in ARM64 registers): removes memory traffic. That's your stack-caching lesson, applied.
-
-6. v5, peephole JIT optimizations (immediates, fewer redundant ops, better branch layout): improves code quality.
-
-7. v6, stretch: verifier-enabled optimization (removing checks proven safe): shows analysis turning into speed.
+1. naive switch interpreter - the baseline
+2. threaded dispatch (computed goto): lowers dispatch overhead and improves branch prediction
+3. pre-decoded instructions: decode once into an internal format and skip re-parsing
+4. baseline JIT (template-based, eBPF registers kept in memory)
+5. JIT with register mapping (eBPF registers in ARM64 registers) - removes memory traffic
+6. peephole JIT optimizations (immediates, fewer redundant ops, better branch layout)
+7. stretch: verifier-enabled optimization (removing checks proven safe)
 
 ## Why ARM?
 
