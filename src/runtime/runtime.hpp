@@ -7,10 +7,10 @@
 #include <vector>
 #include "isa/instructions.hpp"
 
-#define BPF_REGS 11
-#define STACK_SIZE 512
-
 namespace runtime {
+
+    inline constexpr std::size_t num_regs   = 11;
+    inline constexpr std::size_t stack_size = 512;
 
     struct Program {
         isa::InstructionList instructions;
@@ -39,9 +39,9 @@ namespace runtime {
     struct ExecutionState {
         // NOTE: r10 points to top of stack 
         // requires 64bit reg file
-        std::array<std::uint64_t, BPF_REGS> regs{};
+        std::array<std::uint64_t, num_regs> regs{};
         // force stack alignment
-        alignas(8) std::array<std::uint8_t, STACK_SIZE> stack{};
+        alignas(8) std::array<std::uint8_t, stack_size> stack{};
     };
 
     class Executor {
