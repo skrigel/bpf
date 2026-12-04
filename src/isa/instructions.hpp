@@ -85,6 +85,7 @@ namespace isa
     enum class Mode: std::uint8_t { IMM = 0, ABS = 1, IND = 2, MEM = 3, MEMSX = 4, ATOMIC = 6};
     // K = 32 bit imm, X = src_reg
     enum class Source: std::uint8_t { K = 0x0, X = 0x1 };
+
   
 
   /*
@@ -120,19 +121,21 @@ namespace isa
    */
   struct Instruction
   {
-    Instruction(const std::uint8_t opcode,
-    const std::uint8_t regs, const std::uint16_t offset,std::uint32_t imm)
-        : opcode(opcode), regs(regs), offset(offset), imm(imm) {}
-
     std::uint8_t opcode;
     std::uint8_t regs;
     // start with signed offset but do only forward jumps
     std::int16_t offset;
     std::int32_t imm;
 
-    std::uint8_t cls()     const { return opcode & 0x07; }
     std::uint8_t dst_reg()  const { return regs & 0x0F; }
     std::uint8_t src_reg()  const {  return regs >> 4; }
+
+    AluOp  alu_op() const { return AluOp(opcode >> 4); }
+    JmpOp  jmp_op() const { return JmpOp(opcode >> 4); }
+    Source source() const { return Source((opcode >> 3) & 0x1); }
+    Size   size()   const { return Size((opcode >> 3) & 0x3); }
+    Mode   mode()   const { return Mode(opcode >> 5); }
+    InstructionClass cls() const { return InstructionClass(opcode & 0x07); }
   };
 
   typedef std::vector<Instruction> InstructionList;
