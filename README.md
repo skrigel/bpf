@@ -86,6 +86,7 @@ ARM64 is now the dominant architecture for client devices (Apple Silicon Macs, i
 Big guy: https://github.com/qmonnet/awesome-ebpf
 
 ### BPF ISA and Implementation 
+- **https://docs.cilium.io/en/stable/reference-guides/bpf/architecture/**
 - https://docs.kernel.org/bpf/standardization/instruction-set.html
 - https://pdos.csail.mit.edu/6.1810/2026/readings/bpf-usenix93.pdf
 - https://pdos.csail.mit.edu/6.1810/2026/lec/bpf/engine/
@@ -109,3 +110,7 @@ Big guy: https://github.com/qmonnet/awesome-ebpf
 ### JIT 
 - https://www.scribd.com/document/649399058/demystify-ebpf-jit-compiler
 - https://dev.to/syed_anzar/how-ebpf-actually-runs-inside-the-linux-kernel-the-verifier-jit-and-bpf-maps-4oa0
+
+### ARM
+- https://armasm.com/docs/registers-and-memory/register-overview/
+- My computer: https://www.notebookcheck.net/Apple-M4-10-cores-Processor-Benchmarks-and-Specs.835975.0.html
