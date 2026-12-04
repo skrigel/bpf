@@ -39,18 +39,52 @@ namespace isa
     //   ALU/ALU64/JMP/JMP32:  | code (4) | source (1) | class (3) |
     //   LD/LDX/ST/STX:        | mode (3) | size (2)   | class (3) |
 
+    // See: https://docs.kernel.org/bpf/standardization/instruction-set.html#id24
     enum class AluOp {
         // todo
+        ADD = 0x0,
+        SUB = 0x1,
+        MUL = 0x2, 
+        // NOTE: SDIV = 0x3, with offset 1
+        DIV = 0x3, 
+        OR = 0x4, 
+        AND = 0x5,
+        LSH = 0x6,
+        RSH = 0x7,
+        NEG = 0x8, 
+        // SMOD same but offset = 1
+        MOD = 0x9,
+        XOR = 0xA,
+        // MOVSX = offset 8/16/32
+        MOV = 0xB,
+        ARSH = 0xC,
+        END = 0xD
+
     };
 
     enum class JmpOp {
         // todo
+        JA = 0x0,
+        JEQ = 0x1,
+        JGT = 0x2,
+        JGE = 0x3,
+        JSET = 0x4,
+        JNE = 0x5,
+        JSGT = 0x6,
+        JSGE = 0x7,
+        CALL = 0x8,
+        EXIT = 0x9,
+        JLT = 0xA,
+        JLE = 0xB,
+        JSLT = 0xC,
+        JSLE = 0xD,
     };
 
-    // todo
-    enum class Size: std::uint8_t;
-    enum class Mode: std::uint8_t;
-    enum class Source: std::uint8_t;
+    enum class Size: std::uint8_t {W = 0, H = 1, B = 2, DW = 3};
+
+    enum class Mode: std::uint8_t { IMM = 0, ABS = 1, IND = 2, MEM = 3, MEMSX = 4, ATOMIC = 6};
+    // K = 32 bit imm, X = src_reg
+    enum class Source: std::uint8_t { K = 0x0, X = 0x1 };
   
 
   /*
