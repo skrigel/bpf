@@ -12,13 +12,15 @@ namespace runtime {
     inline constexpr std::size_t num_regs   = 11;
     inline constexpr std::size_t stack_size = 512;
 
-    struct Program {
-        isa::InstructionList instructions;
+    using Program = std::vector<isa::Instruction>;
+
+    // Input to one run: the ctx buffer passed in r1.   
+     struct Context {
+        std::uint8_t* data;
+        std::size_t   len;
     };
-
-
-    struct Context {
-        std::uint8_t *data;
+    struct Runner {
+        isa::Program  program;
         std::size_t data_length;
     };
 
@@ -48,9 +50,9 @@ namespace runtime {
     public:
         virtual ~Executor() = default;
         // prepare structs for running
-        virtual void prepare(const Program&) {}  
+        virtual struct Runner prepare(const Program&, std::size_t data_length) {}  
         // run bpf
-        virtual std::uint64_t run(Context ctx) = 0;
+        virtual std::uint64_t run(Runner runner, uint8_t *data) = 0;
     };
 
 } // namespace runtime

@@ -39,6 +39,7 @@ namespace isa
     //   ALU/ALU64/JMP/JMP32:  | code (4) | source (1) | class (3) |
     //   LD/LDX/ST/STX:        | mode (3) | size (2)   | class (3) |
 
+    // }
     // See: https://docs.kernel.org/bpf/standardization/instruction-set.html#id24
     enum class AluOp {
         // todo
@@ -86,7 +87,30 @@ namespace isa
     // K = 32 bit imm, X = src_reg
     enum class Source: std::uint8_t { K = 0x0, X = 0x1 };
 
-  
+   // compose a full opcode byte from its fields
+    constexpr std::uint8_t alu(InstructionClass c, AluOp o, Source s) {
+        return (std::uint8_t(o) << 4) | (std::uint8_t(s) << 3) | std::uint8_t(c);
+    }
+    constexpr std::uint8_t jmp(InstructionClass c, JmpOp o, Source s) {
+        return (std::uint8_t(o) << 4) | (std::uint8_t(s) << 3) | std::uint8_t(c);
+    }
+    constexpr std::uint8_t mem(InstructionClass c, Size sz, Mode m) {
+        return (std::uint8_t(m) << 5) | (std::uint8_t(sz) << 3) | std::uint8_t(c);
+    }
+
+    using IC = InstructionClass;
+
+    enum class Opcode : std::uint8_t {
+        ADD64_IMM = alu(IC::ALU64, AluOp::ADD, Source::K),   // 0x07
+        ADD64_REG = alu(IC::ALU64, AluOp::ADD, Source::X),   // 0x0f
+        MOV64_IMM = alu(IC::ALU64, AluOp::MOV, Source::K),   // 0xb7
+        MOV64_REG = alu(IC::ALU64, AluOp::MOV, Source::X),   // 0xbf
+        LDXB      = mem(IC::LDX, Size::B,  Mode::MEM),       // 0x71
+        LDDW      = mem(IC::LD,  Size::DW, Mode::IMM),       // 0x18
+        JA        = jmp(IC::JMP, JmpOp::JA,  Source::K),     // 0x05
+        JEQ_IMM   = jmp(IC::JMP, JmpOp::JEQ, Source::K),     // 0x15
+        EXIT      = jmp(IC::JMP, JmpOp::EXIT, Source::K),    // 0x95
+    };
 
   /*
     
@@ -129,14 +153,7 @@ namespace isa
 
     std::uint8_t dst_reg()  const { return regs & 0x0F; }
     std::uint8_t src_reg()  const {  return regs >> 4; }
-
-    AluOp  alu_op() const { return AluOp(opcode >> 4); }
-    JmpOp  jmp_op() const { return JmpOp(opcode >> 4); }
-    Source source() const { return Source((opcode >> 3) & 0x1); }
-    Size   size()   const { return Size((opcode >> 3) & 0x3); }
-    Mode   mode()   const { return Mode(opcode >> 5); }
-    InstructionClass cls() const { return InstructionClass(opcode & 0x07); }
   };
 
-  typedef std::vector<Instruction> InstructionList;
+  typedef std::vector<Instruction> Program;
 } // namespace isa
