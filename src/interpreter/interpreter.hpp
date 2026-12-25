@@ -10,8 +10,8 @@ using namespace isa;
 class Interpreter: public Executor { 
 
     public: 
-        struct Runner prepare(const Program&, std::size_t data_length);
+        Runner prepare(const Program&, std::size_t data_length) override;
         // run bpf
-        std::uint64_t run(Runner runner, uint8_t *data);
+        std::uint64_t run(const Runner& runner, std::uint8_t* data) override;
 
 };
