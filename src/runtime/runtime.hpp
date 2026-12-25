@@ -20,6 +20,7 @@ namespace runtime {
     };
     struct Runner {
         isa::Program  program;
+        std::size_t   data_length;
     };
 
 
@@ -47,9 +48,9 @@ namespace runtime {
     public:
         virtual ~Executor() = default;
         // prepare structs for running
-        virtual Runner prepare(const isa::Program&) = 0;
+        virtual Runner prepare(const isa::Program&, std::size_t data_length) = 0;
         // run bpf
-        virtual std::uint64_t run(const Runner&, Context ctx) = 0; 
+        virtual std::uint64_t run(const Runner&, std::uint8_t* data) = 0;
     };
 
 } // namespace runtime
