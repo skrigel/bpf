@@ -1,13 +1,13 @@
 #pragma once
 
-#include <vector>
+#include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace isa
 {
-
-    enum class InstructionClass {
-        
+    enum class InstructionClass : std::uint8_t {
         // non-standard load operations
         LD = 0x0,
         // load into register operations
@@ -30,29 +30,23 @@ namespace isa
         ALU64 = 0x7
     };
 
-    constexpr std::uint8_t value(InstructionClass ic) noexcept {
-        return static_cast<std::uint8_t>(ic);
-    };
-
+    using IC = InstructionClass;
 
     // opcode layout:
     //   ALU/ALU64/JMP/JMP32:  | code (4) | source (1) | class (3) |
     //   LD/LDX/ST/STX:        | mode (3) | size (2)   | class (3) |
-
-    // }
     // See: https://docs.kernel.org/bpf/standardization/instruction-set.html#id24
-    enum class AluOp {
-        // todo
+    enum class AluOp : std::uint8_t {
         ADD = 0x0,
         SUB = 0x1,
-        MUL = 0x2, 
+        MUL = 0x2,
         // NOTE: SDIV = 0x3, with offset 1
-        DIV = 0x3, 
-        OR = 0x4, 
+        DIV = 0x3,
+        OR = 0x4,
         AND = 0x5,
         LSH = 0x6,
         RSH = 0x7,
-        NEG = 0x8, 
+        NEG = 0x8,
         // SMOD same but offset = 1
         MOD = 0x9,
         XOR = 0xA,
@@ -60,11 +54,9 @@ namespace isa
         MOV = 0xB,
         ARSH = 0xC,
         END = 0xD
-
     };
 
-    enum class JmpOp {
-        // todo
+    enum class JmpOp : std::uint8_t {
         JA = 0x0,
         JEQ = 0x1,
         JGT = 0x2,
@@ -81,47 +73,42 @@ namespace isa
         JSLE = 0xD,
     };
 
-    enum class Size: std::uint8_t {W = 0, H = 1, B = 2, DW = 3};
+    enum class Size : std::uint8_t { W = 0, H = 1, B = 2, DW = 3 };
 
-    enum class Mode: std::uint8_t { IMM = 0, ABS = 1, IND = 2, MEM = 3, MEMSX = 4, ATOMIC = 6};
+    enum class Mode : std::uint8_t { IMM = 0, ABS = 1, IND = 2, MEM = 3, MEMSX = 4, ATOMIC = 6 };
     // K = 32 bit imm, X = src_reg
-    enum class Source: std::uint8_t { K = 0x0, X = 0x1 };
+    enum class Source : std::uint8_t { K = 0x0, X = 0x1 };
 
-   // compose a full opcode byte from its fields
-    constexpr std::uint8_t alu(InstructionClass c, AluOp o, Source s) {
-        return (std::uint8_t(o) << 4) | (std::uint8_t(s) << 3) | std::uint8_t(c);
+    // compose a full opcode byte from its fields
+    template <typename Op>
+    constexpr std::uint8_t op(IC c, Op o, Source s) {
+        return std::uint8_t(o) << 4 | std::uint8_t(s) << 3 | std::uint8_t(c);
     }
-    constexpr std::uint8_t jmp(InstructionClass c, JmpOp o, Source s) {
-        return (std::uint8_t(o) << 4) | (std::uint8_t(s) << 3) | std::uint8_t(c);
-    }
-    constexpr std::uint8_t mem(InstructionClass c, Size sz, Mode m) {
-        return (std::uint8_t(m) << 5) | (std::uint8_t(sz) << 3) | std::uint8_t(c);
+    constexpr std::uint8_t mem(IC c, Size sz, Mode m) {
+        return std::uint8_t(m) << 5 | std::uint8_t(sz) << 3 | std::uint8_t(c);
     }
 
-    using IC = InstructionClass;
+    constexpr IC op_class(std::uint8_t opcode) { return IC(opcode & 0x07); }
+    constexpr Source op_source(std::uint8_t opcode) { return Source((opcode >> 3) & 0x1); }
+    constexpr std::size_t access_size(std::uint8_t opcode) {
+        constexpr std::size_t sizes[] = {4, 2, 1, 8};
+        return sizes[(opcode >> 3) & 0x3];
+    }
 
     enum class Opcode : std::uint8_t {
-        ADD64_IMM = alu(IC::ALU64, AluOp::ADD, Source::K),   // 0x07
-        ADD64_REG = alu(IC::ALU64, AluOp::ADD, Source::X),   // 0x0f
-        MOV64_IMM = alu(IC::ALU64, AluOp::MOV, Source::K),   // 0xb7
-        MOV64_REG = alu(IC::ALU64, AluOp::MOV, Source::X),   // 0xbf
+        ADD64_IMM = op(IC::ALU64, AluOp::ADD, Source::K),    // 0x07
+        ADD64_REG = op(IC::ALU64, AluOp::ADD, Source::X),    // 0x0f
+        MOV64_IMM = op(IC::ALU64, AluOp::MOV, Source::K),    // 0xb7
+        MOV64_REG = op(IC::ALU64, AluOp::MOV, Source::X),    // 0xbf
         LDXB      = mem(IC::LDX, Size::B,  Mode::MEM),       // 0x71
         LDDW      = mem(IC::LD,  Size::DW, Mode::IMM),       // 0x18
-        JA        = jmp(IC::JMP, JmpOp::JA,  Source::K),     // 0x05
-        JEQ_IMM   = jmp(IC::JMP, JmpOp::JEQ, Source::K),     // 0x15
-        EXIT      = jmp(IC::JMP, JmpOp::EXIT, Source::K),    // 0x95
+        JA        = op(IC::JMP, JmpOp::JA,   Source::K),     // 0x05
+        JEQ_IMM   = op(IC::JMP, JmpOp::JEQ,  Source::K),     // 0x15
+        EXIT      = op(IC::JMP, JmpOp::EXIT, Source::K),     // 0x95
     };
 
-  /*
-    
+    /*
     Instruction format:
-
-    Every eBPF instruction is 8 bytes:
-    an 8-bit opcode
-    a 4-bit destination register and a 4-bit source register
-    a 16-bit signed offset (used by jumps and memory accesses)
-    a 32-bit signed immediate
-
 
     -+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
     |    opcode     |     regs      |            offset             |
@@ -129,31 +116,23 @@ namespace isa
     |                              imm                              |
     +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 
-    opcode:
-    +-+-+-+-+-+-+-+-+
-    |specific |class|
-    +-+-+-+-+-+-+-+-+
-
-
-
     regs:
     +-+-+-+-+-+-+-+-+
     |src_reg|dst_reg|
     +-+-+-+-+-+-+-+-+
-    NOTE: ARM uses little endian encoding
+    */
+    struct Instruction {
+        std::uint8_t opcode;
+        std::uint8_t regs;
+        std::int16_t offset;
+        std::int32_t imm;
 
-   */
-  struct Instruction
-  {
-    std::uint8_t opcode;
-    std::uint8_t regs;
-    // start with signed offset but do only forward jumps
-    std::int16_t offset;
-    std::int32_t imm;
+        std::uint8_t dst_reg() const { return regs & 0x0F; }
+        std::uint8_t src_reg() const { return regs >> 4; }
+    };
 
-    std::uint8_t dst_reg()  const { return regs & 0x0F; }
-    std::uint8_t src_reg()  const {  return regs >> 4; }
-  };
+    static_assert(sizeof(Instruction) == 8, "eBPF instructions are 8 bytes");
+    static_assert(std::endian::native == std::endian::little, "regs nibble order assumes little-endian");
 
-  typedef std::vector<Instruction> Program;
+    using Program = std::vector<Instruction>;
 } // namespace isa
