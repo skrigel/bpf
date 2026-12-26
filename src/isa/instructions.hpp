@@ -95,6 +95,13 @@ namespace isa
         return sizes[(opcode >> 3) & 0x3];
     }
 
+    constexpr std::uint64_t combine_imm64(std::int32_t imm, std::int32_t next_imm) {
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(next_imm)) << 32) |
+        static_cast<std::uint32_t>(imm);
+    }
+
+    using IC = InstructionClass;
+
     enum class Opcode : std::uint8_t {
         ADD64_IMM = op(IC::ALU64, AluOp::ADD, Source::K),    // 0x07
         ADD64_REG = op(IC::ALU64, AluOp::ADD, Source::X),    // 0x0f
