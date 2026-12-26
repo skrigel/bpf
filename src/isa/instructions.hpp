@@ -90,10 +90,10 @@ namespace isa
 
     constexpr IC op_class(std::uint8_t opcode) { return IC(opcode & 0x07); }
     constexpr Source op_source(std::uint8_t opcode) { return Source((opcode >> 3) & 0x1); }
-    constexpr std::size_t access_size(std::uint8_t opcode) {
-        constexpr std::size_t sizes[] = {4, 2, 1, 8};
-        return sizes[(opcode >> 3) & 0x3];
-    }
+    // constexpr std::size_t access_size(std::uint8_t opcode) {
+    //     constexpr std::size_t sizes[] = {4, 2, 1, 8};
+    //     return sizes[(opcode >> 3) & 0x3];
+    // }
 
     constexpr std::uint64_t combine_imm64(std::int32_t imm, std::int32_t next_imm) {
         return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(next_imm)) << 32) |

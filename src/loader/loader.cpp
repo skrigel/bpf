@@ -30,7 +30,7 @@ namespace loader {
         // return to beginning of file before reading
         f.seekg(0, std::ios::beg);
 
-        if (f.read(reinterpret_cast<char*>(prog.data()), static_cast<std::streamsize>(bytes))){
+        if (!f.read(reinterpret_cast<char*>(prog.data()), static_cast<std::streamsize>(bytes))){
             throw std::runtime_error("failed to read " + file_path);
         }
         return prog;
