@@ -87,15 +87,20 @@ namespace isa
     // K = 32 bit imm, X = src_reg
     enum class Source: std::uint8_t { K = 0x0, X = 0x1 };
 
-   // compose a full opcode byte from its fields
-    constexpr std::uint8_t alu(InstructionClass c, AluOp o, Source s) {
-        return (std::uint8_t(o) << 4) | (std::uint8_t(s) << 3) | std::uint8_t(c);
+    template <typename Op>
+    constexpr std::uint8_t op(IC c, Op o, Source s) {
+        return std::uint8_t(o) << 4 | std::uint8_t(s) << 3 | std::uint8_t(c);
     }
     constexpr std::uint8_t jmp(InstructionClass c, JmpOp o, Source s) {
         return (std::uint8_t(o) << 4) | (std::uint8_t(s) << 3) | std::uint8_t(c);
     }
     constexpr std::uint8_t mem(InstructionClass c, Size sz, Mode m) {
         return (std::uint8_t(m) << 5) | (std::uint8_t(sz) << 3) | std::uint8_t(c);
+    }
+
+    constexpr std::uint64_t combine_imm64(std::int32_t imm, std::int32_t next_imm) {
+        return (static_caststd::uint64_t(static_caststd::uint32_t(next_imm)) << 32) |
+        static_caststd::uint32_t(imm);
     }
 
     using IC = InstructionClass;
