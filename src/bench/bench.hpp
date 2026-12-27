@@ -22,6 +22,7 @@ namespace bench {
 
     // Times `sets` x `iters` calls of ex.run; writes one CSV row per set to `csv`.
     Stats run(runtime::Executor& ex, const runtime::Runner& runner, std::uint8_t* data,
-              const Config& cfg, const std::string& name, std::ostream& csv);
+              const Config& cfg, const std::string& program, const std::string& engine,
+              std::ostream& csv);
 
 }

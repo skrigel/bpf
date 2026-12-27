@@ -19,8 +19,9 @@ namespace runtime {
         std::size_t   len;
     };
     struct Runner {
-        isa::Program  program;
-        std::size_t   data_length;
+        isa::Program         program;
+        std::vector<isa::Op> ops;          // ops[i] = handler for program[i]; filled by prepare()
+        std::size_t          data_length;
     };
 
 

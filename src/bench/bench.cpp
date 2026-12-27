@@ -11,9 +11,8 @@
 namespace bench {
 
     namespace {
-        volatile std::uint64_t sink;  // stops -O2 from discarding run() as dead code
+        volatile std::uint64_t sink;  
 
-        // average ns per run over `iters` back-to-back runs
         double time_set(runtime::Executor& ex, const runtime::Runner& runner, std::uint8_t* data,
                         std::size_t iters) {
             const auto start = std::chrono::steady_clock::now();
@@ -22,7 +21,6 @@ namespace bench {
             return elapsed.count() / static_cast<double>(iters);
         }
 
-        // doubles iters until one set lasts min_set_ns; also serves as warmup (caches, branch predictor)
         std::size_t calibrate(runtime::Executor& ex, const runtime::Runner& runner, std::uint8_t* data,
                               double min_set_ns) {
             std::size_t iters = 1;
@@ -32,7 +30,8 @@ namespace bench {
     }
 
     Stats run(runtime::Executor& ex, const runtime::Runner& runner, std::uint8_t* data,
-              const Config& cfg, const std::string& name, std::ostream& csv) {
+              const Config& cfg, const std::string& program, const std::string& engine,
+              std::ostream& csv) {
         if (cfg.sets == 0) throw std::invalid_argument("bench: sets must be >= 1");
 
         const std::size_t iters = cfg.iters ? cfg.iters : calibrate(ex, runner, data, cfg.min_set_ns);
@@ -40,7 +39,7 @@ namespace bench {
         std::vector<double> ns(cfg.sets);
         for (std::size_t s = 0; s < cfg.sets; s++) {
             ns[s] = time_set(ex, runner, data, iters);
-            csv << name << ',' << s << ',' << iters << ',' << ns[s] << '\n';
+            csv << program << ',' << engine << ',' << s << ',' << iters << ',' << ns[s] << '\n';
         }
 
         std::sort(ns.begin(), ns.end());
