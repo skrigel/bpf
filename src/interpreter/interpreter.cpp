@@ -1,4 +1,5 @@
 #include "interpreter.hpp"
+#include "interpreter/common.hpp"
 #include "runtime/runtime.hpp"
 #include "isa/instructions.hpp"
 #include <format>
@@ -8,9 +9,8 @@
 
 
 namespace {
-    [[noreturn]] void fail(std::size_t pc, const std::string& msg) {
-        throw std::invalid_argument(std::format("pc {}: {}", pc, msg));
-    }
+    using interp::fail;
+    using interp::access_size;
 
     void check_reg(std::size_t pc, std::uint8_t reg) {
         if (reg >= num_regs) fail(pc, std::format("register r{} out of range", reg));
@@ -29,10 +29,48 @@ namespace {
             fail(pc, std::format("jump target {} outside program", target));
     }
 
-    // load/store width in bytes, from the opcode's size bits
-    constexpr std::size_t access_size(std::uint8_t opcode) {
-        constexpr std::size_t sizes[] = {4, 2, 1, 8};   // indexed by Size: W, H, B, DW
-        return sizes[(opcode >> 3) & 0x3];
+    // sparse opcode byte -> dense handler index; also where prepare() rejects opcodes run() can't execute
+    Op to_op(std::size_t pc, std::uint8_t opcode) {
+        switch (static_cast<Opcode>(opcode)) {
+            case Opcode::ADD64_IMM: return Op::ADD64_IMM;
+            case Opcode::ADD64_REG: return Op::ADD64_REG;
+            case Opcode::MOV64_IMM: return Op::MOV64_IMM;
+            case Opcode::MOV64_REG: return Op::MOV64_REG;
+            case Opcode::LDXB:      return Op::LDXB;
+            case Opcode::JA:        return Op::JA;
+            case Opcode::JEQ_IMM:   return Op::JEQ_IMM;
+            case Opcode::EXIT:      return Op::EXIT;
+            case Opcode::LDDW:      fail(pc, "LDDW not implemented in run() yet");
+        }
+        fail(pc, std::format("unknown opcode 0x{:02x}", opcode));
+    }
+
+    using Regs = decltype(ExecutionState::regs);
+
+    // inline functions for profiling per instruction
+    [[gnu::always_inline]] inline std::uint64_t imm64(const Instruction& in) {
+        return static_cast<std::uint64_t>(static_cast<std::int64_t>(in.imm));  // sign extend
+    }
+
+    [[gnu::always_inline]] inline void exec_add64_imm(Regs& r, const Instruction& in) { r[in.dst_reg()] += imm64(in); }
+    [[gnu::always_inline]] inline void exec_add64_reg(Regs& r, const Instruction& in) { r[in.dst_reg()] += r[in.src_reg()]; }
+    [[gnu::always_inline]] inline void exec_mov64_imm(Regs& r, const Instruction& in) { r[in.dst_reg()]  = imm64(in); }
+    [[gnu::always_inline]] inline void exec_mov64_reg(Regs& r, const Instruction& in) { r[in.dst_reg()]  = r[in.src_reg()]; }
+
+    // pc is the index of this instruction, for the error message
+    [[gnu::always_inline]] inline void exec_ldxb(Regs& r, const Instruction& in, const std::uint8_t* data,
+                                                 std::size_t data_length, std::size_t pc) {
+        const std::uint64_t addr = r[in.src_reg()] + in.offset;
+        const std::uint64_t k    = addr - reinterpret_cast<std::uint64_t>(data);
+        const std::size_t size   = access_size(in.opcode);
+
+        if (k + size > data_length || k + size < k) fail(pc, "out of bounds load");
+        r[in.dst_reg()] = *reinterpret_cast<const std::uint8_t*>(addr);
+    }
+
+    [[gnu::always_inline]] inline void exec_ja(std::size_t& pc, const Instruction& in) { pc += in.offset; }
+    [[gnu::always_inline]] inline void exec_jeq_imm(const Regs& r, std::size_t& pc, const Instruction& in) {
+        if (r[in.dst_reg()] == imm64(in)) pc += in.offset;
     }
 }
 
@@ -45,8 +83,10 @@ Runner Interpreter::prepare(const Program& prog, std::size_t data_length) {
     if (static_cast<Opcode>(prog[n - 1].opcode) != Opcode::EXIT)
         fail(n - 1, "last instruction is not EXIT");
 
+    std::vector<Op> ops(n);
     for (std::size_t i = 0; i < n; i++) {
         const Instruction& ins = prog[i];
+        ops[i] = to_op(i, ins.opcode);
         switch (static_cast<Opcode>(ins.opcode)) {
             case Opcode::ADD64_IMM:
             case Opcode::MOV64_IMM:
@@ -90,14 +130,20 @@ Runner Interpreter::prepare(const Program& prog, std::size_t data_length) {
         }
     }
 
-    return Runner{prog, data_length};
+    return Runner{prog, std::move(ops), data_length};
 }
 
 
+// Trusts prepare(): every op is known, jump targets are in range and the program ends in
+// EXIT, so pc can never run off the end and the loop needs no per-instruction bounds check.
 std::uint64_t Interpreter::run(const Runner& runner, std::uint8_t* data) {
+    if (runner.ops.size() != runner.program.size())
+        throw std::invalid_argument("run: Runner was not built by prepare()");
+
     ExecutionState state{};
     auto& regs = state.regs;
-    const auto& instrs = runner.program;
+    const Instruction* prog = runner.program.data();
+    const Op* ops = runner.ops.data();
 
     regs[1] = reinterpret_cast<std::uint64_t>(data);  // r1 = ctx
     // frame pointer - points to the top (highest address) of the stack
@@ -105,44 +151,20 @@ std::uint64_t Interpreter::run(const Runner& runner, std::uint8_t* data) {
     std::size_t pc = 0;
 
     while (true) {
-        if (pc >= instrs.size()) fail(pc, "pc out of range");
-
-        const Instruction& instr = instrs[pc++];
+        const Instruction& instr = prog[pc];
 #ifdef BPF_OPCODE_STATS
         opcode_counts[instr.opcode]++;
 #endif
-        const auto dst = instr.dst_reg();
-        const auto src = instr.src_reg();
-        const auto imm = static_cast<std::uint64_t>(static_cast<std::int64_t>(instr.imm)); // sign extend
-
-        switch (static_cast<Opcode>(instr.opcode)) {
-            case Opcode::ADD64_IMM: regs[dst] += imm;       break;
-            case Opcode::ADD64_REG: regs[dst] += regs[src]; break;
-            case Opcode::MOV64_IMM: regs[dst]  = imm;       break;
-            case Opcode::MOV64_REG: regs[dst]  = regs[src]; break;
-
-            case Opcode::LDXB: {
-                const std::uint64_t addr = regs[src] + instr.offset;
-                const std::uint64_t k    = addr - reinterpret_cast<std::uint64_t>(data); 
-                const std::size_t size   = access_size(instr.opcode);
-
-                // addr below data wraps k to large val
-                if (k + size > runner.data_length || k + size < k)
-                    fail(pc - 1, "out of bounds load");
-                regs[dst] = *reinterpret_cast<const std::uint8_t*>(addr);
-                break;
-            }
-
-            case Opcode::JA: pc += instr.offset; break;
-            case Opcode::JEQ_IMM:
-                if (regs[dst] == imm) pc += instr.offset;
-                break;
-
-            case Opcode::EXIT: return regs[0];
-
-            // TODO: LDDW
-            default:
-                fail(pc - 1, std::format("unknown opcode 0x{:02x}", instr.opcode));
+        switch (ops[pc++]) {
+            case Op::ADD64_IMM: exec_add64_imm(regs, instr); break;
+            case Op::ADD64_REG: exec_add64_reg(regs, instr); break;
+            case Op::MOV64_IMM: exec_mov64_imm(regs, instr); break;
+            case Op::MOV64_REG: exec_mov64_reg(regs, instr); break;
+            case Op::LDXB:      exec_ldxb(regs, instr, data, runner.data_length, pc - 1); break;
+            case Op::JA:        exec_ja(pc, instr); break;
+            case Op::JEQ_IMM:   exec_jeq_imm(regs, pc, instr); break;
+            case Op::EXIT:      return regs[0];
+            case Op::COUNT:     __builtin_unreachable();  // sentinel, never assigned by to_op
         }
     }
 }

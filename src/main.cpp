@@ -4,6 +4,7 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <numeric>
 #include <span>
 #include <stdexcept>
@@ -12,6 +13,7 @@
 
 #include "bench/bench.hpp"
 #include "interpreter/interpreter.hpp"
+#include "interpreter/switch_interpreter.hpp"
 #include "loader/loader.hpp"
 
 namespace fs = std::filesystem;
@@ -23,7 +25,8 @@ namespace {
 
     [[noreturn]] void usage() {
         throw std::invalid_argument(
-            "usage: ebpf-vm bench [--sets K] [--iters N] [--out FILE.csv] (--all | NAME | PROG.bin)...\n"
+            "usage: ebpf-vm bench [--engine switch|jumptable] [--sets K] [--iters N] [--out FILE.csv]\n"
+            "                     (--all | NAME | PROG.bin)...\n"
             "       ebpf-vm stats (--all | NAME | PROG.bin)...   (needs a make STATS=1 build)");
     }
 
@@ -44,16 +47,24 @@ namespace {
         return data;
     }
 
+    std::unique_ptr<runtime::Executor> make_engine(const std::string& name) {
+        if (name == "jumptable") return std::make_unique<Interpreter>();
+        if (name == "switch")    return std::make_unique<SwitchInterpreter>();
+        throw std::invalid_argument("unknown engine '" + name + "' (expected switch|jumptable)");
+    }
+
     int cmd_bench(std::span<char*> args) {
         bench::Config cfg;
-        fs::path out = "bench/results.csv";
+        std::string engine = "jumptable";
+        fs::path out;  // default depends on engine, so runs of different engines don't overwrite each other
         std::vector<fs::path> progs;
 
         for (std::size_t i = 0; i < args.size(); i++) {
             const std::string a = args[i];
             auto value = [&]() -> std::string { if (++i >= args.size()) usage(); return args[i]; };
 
-            if      (a == "--sets")  cfg.sets  = std::stoul(value());
+            if      (a == "--engine") engine   = value();
+            else if (a == "--sets")  cfg.sets  = std::stoul(value());
             else if (a == "--iters") cfg.iters = std::stoul(value());
             else if (a == "--out")   out       = value();
             else if (a == "--all" || !a.starts_with("--")) add_program(progs, a);
@@ -62,21 +73,23 @@ namespace {
         if (progs.empty()) usage();
         std::sort(progs.begin(), progs.end());
 
+        const auto vm = make_engine(engine);
+        if (out.empty()) out = "bench/results-" + engine + ".csv";
         if (out.has_parent_path()) fs::create_directories(out.parent_path());
         std::ofstream csv(out);
         if (!csv) throw std::runtime_error("cannot open " + out.string());
-        csv << "program,set,iters,ns_per_run\n";
+        csv << "program,engine,set,iters,ns_per_run\n";
 
         auto data = make_ctx();
-        Interpreter vm;
+        std::cerr << "[bench] engine: " << engine << "\n";
         std::cout << std::format("{:<12}{:>10}{:>12}{:>12}{:>12}{:>12}\n",
                                  "program", "iters/set", "mean ns", "median ns", "stddev ns", "min ns");
         for (const auto& p : progs) {
             const auto name = p.stem().string();
             try {
-                const auto runner = vm.prepare(loader::load_program(p.string()), ctx_len);
+                const auto runner = vm->prepare(loader::load_program(p.string()), ctx_len);
                 std::cerr << std::format("[bench] {}: {} sets...\n", name, cfg.sets);
-                const auto s = bench::run(vm, runner, data.data(), cfg, name, csv);
+                const auto s = bench::run(*vm, runner, data.data(), cfg, name, engine, csv);
                 std::cout << std::format("{:<12}{:>10}{:>12.1f}{:>12.1f}{:>12.1f}{:>12.1f}\n",
                                          name, s.iters, s.mean, s.median, s.stddev, s.min);
             } catch (const std::exception& e) {

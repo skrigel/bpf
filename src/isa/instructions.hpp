@@ -91,10 +91,7 @@ namespace isa
 
     constexpr IC op_class(std::uint8_t opcode) { return IC(opcode & 0x07); }
     constexpr Source op_source(std::uint8_t opcode) { return Source((opcode >> 3) & 0x1); }
-    // constexpr std::size_t access_size(std::uint8_t opcode) {
-    //     constexpr std::size_t sizes[] = {4, 2, 1, 8};
-    //     return sizes[(opcode >> 3) & 0x3];
-    // }
+
 
     constexpr std::uint64_t combine_imm64(std::int32_t imm, std::int32_t next_imm) {
         return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(next_imm)) << 32) |
@@ -114,6 +111,10 @@ namespace isa
         JEQ_IMM   = op(IC::JMP, JmpOp::JEQ,  Source::K),     // 0x15
         EXIT      = op(IC::JMP, JmpOp::EXIT, Source::K),     // 0x95
     };
+
+    // dense handler index (0..COUNT-1), assigned per instruction by prepare
+    // used as an index, not an opcode
+    enum class Op : std::uint8_t { ADD64_IMM, ADD64_REG, MOV64_IMM, MOV64_REG, LDXB, JA, JEQ_IMM, EXIT, COUNT };
 
     constexpr std::string_view opcode_name(std::uint8_t opcode) {
         switch (static_cast<Opcode>(opcode)) {
