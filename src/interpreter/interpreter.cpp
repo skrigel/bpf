@@ -62,7 +62,7 @@ namespace {
                                                  std::size_t data_length, std::size_t pc) {
         const std::uint64_t addr = r[in.src_reg()] + in.offset;
         const std::uint64_t k    = addr - reinterpret_cast<std::uint64_t>(data);
-        const std::size_t size   = access_size(in.opcode);
+        const std::size_t size   = 1;
 
         if (k + size > data_length || k + size < k) fail(pc, "out of bounds load");
         r[in.dst_reg()] = *reinterpret_cast<const std::uint8_t*>(addr);
@@ -134,8 +134,6 @@ Runner Interpreter::prepare(const Program& prog, std::size_t data_length) {
 }
 
 
-// Trusts prepare(): every op is known, jump targets are in range and the program ends in
-// EXIT, so pc can never run off the end and the loop needs no per-instruction bounds check.
 std::uint64_t Interpreter::run(const Runner& runner, std::uint8_t* data) {
     if (runner.ops.size() != runner.program.size())
         throw std::invalid_argument("run: Runner was not built by prepare()");
