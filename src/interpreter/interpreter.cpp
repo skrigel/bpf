@@ -107,7 +107,10 @@ std::uint64_t Interpreter::run(const Runner& runner, std::uint8_t* data) {
     while (true) {
         if (pc >= instrs.size()) fail(pc, "pc out of range");
 
-        const Instruction& instr = instrs[pc++];  
+        const Instruction& instr = instrs[pc++];
+#ifdef BPF_OPCODE_STATS
+        opcode_counts[instr.opcode]++;
+#endif
         const auto dst = instr.dst_reg();
         const auto src = instr.src_reg();
         const auto imm = static_cast<std::uint64_t>(static_cast<std::int64_t>(instr.imm)); // sign extend

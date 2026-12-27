@@ -3,6 +3,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace isa
@@ -113,6 +114,21 @@ namespace isa
         JEQ_IMM   = op(IC::JMP, JmpOp::JEQ,  Source::K),     // 0x15
         EXIT      = op(IC::JMP, JmpOp::EXIT, Source::K),     // 0x95
     };
+
+    constexpr std::string_view opcode_name(std::uint8_t opcode) {
+        switch (static_cast<Opcode>(opcode)) {
+            case Opcode::ADD64_IMM: return "ADD64_IMM";
+            case Opcode::ADD64_REG: return "ADD64_REG";
+            case Opcode::MOV64_IMM: return "MOV64_IMM";
+            case Opcode::MOV64_REG: return "MOV64_REG";
+            case Opcode::LDXB:      return "LDXB";
+            case Opcode::LDDW:      return "LDDW";
+            case Opcode::JA:        return "JA";
+            case Opcode::JEQ_IMM:   return "JEQ_IMM";
+            case Opcode::EXIT:      return "EXIT";
+        }
+        return "?";
+    }
 
     /*
     Instruction format:
